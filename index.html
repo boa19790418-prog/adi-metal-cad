@@ -4,214 +4,456 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#171b22">
+<meta name="theme-color" content="#15191f">
 <title>ADI Metal CAD</title>
 
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#171b22;color:#e8edf5;font-family:Arial,sans-serif;overflow:hidden}
-header{height:55px;background:#222a35;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid #394554}
-.logo{font-weight:bold;letter-spacing:1px;color:#70b9ff}
-main{display:flex;height:calc(100dvh - 55px)}
-#tools{width:230px;flex-shrink:0;background:#202731;padding:14px;overflow:auto}
-#view{flex:1;min-width:0;position:relative;touch-action:none}
-canvas{display:block;width:100%;height:100%;touch-action:none}
-h3{font-size:13px;color:#91a7bc;text-transform:uppercase}
-label{display:block;font-size:12px;color:#b8c5d3;margin:10px 0 5px}
-input{width:100%;background:#111820;border:1px solid #465465;border-radius:6px;color:white;padding:10px;font-size:16px}
-button{width:100%;padding:11px;margin-top:10px;border:0;border-radius:7px;background:#277bc0;color:white;font-weight:bold}
-.secondary{background:#394654}
-#status,#hint{position:absolute;background:#202731dd;padding:9px;border-radius:6px;font-size:12px;pointer-events:none}
-#status{bottom:12px;left:12px}
-#hint{top:12px;left:12px;color:#aab8c8}
-@media(max-width:650px){
-main{flex-direction:column}
-#tools{width:100%;height:215px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:8px;overflow:auto}
-#tools h3{grid-column:1/-1;margin:2px}
-#tools label{margin:2px 0}
-#tools input{padding:7px}
-#tools button{margin:3px 0;padding:9px}
-#view{flex:1;min-height:0}
+body{
+ margin:0;background:#15191f;color:#e8edf3;
+ font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;
+ overflow:hidden;
 }
+header{
+ height:55px;background:#202630;border-bottom:1px solid #39424f;
+ display:flex;align-items:center;justify-content:space-between;
+ padding:0 14px;gap:8px;
+}
+.logo{font-size:19px;font-weight:800;letter-spacing:1px}
+.logo span{color:#e6a23c}
+#status{font-size:11px;color:#aab5c2}
+.toolbar{
+ display:flex;gap:6px;padding:9px;
+ background:#202630;overflow-x:auto;
+ border-bottom:1px solid #39424f;
+}
+button{
+ background:#303a47;color:#e8edf3;border:1px solid #465363;
+ border-radius:6px;padding:10px 12px;
+ font-size:13px;white-space:nowrap;
+}
+button.active{background:#b77827;border-color:#e6a23c;color:white}
+button:active{opacity:.7}
+main{height:calc(100dvh - 163px);display:flex;flex-direction:column}
+#workspace{position:relative;flex:1;min-height:0;background:#171c23}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+#coordinates{
+ position:absolute;bottom:8px;left:10px;
+ background:#202630dd;padding:6px 9px;border-radius:5px;
+ font-size:11px;color:#c5d0dc;pointer-events:none
+}
+#help{
+ position:absolute;top:8px;left:8px;
+ background:#202630dd;padding:6px 9px;border-radius:5px;
+ font-size:11px;color:#aebdca;pointer-events:none
+}
+.panel{
+ background:#202630;padding:9px 12px;
+ border-top:1px solid #39424f;
+ display:flex;align-items:center;gap:9px;
+ overflow-x:auto;min-height:51px;
+}
+.panel label{font-size:12px;color:#aebdca;white-space:nowrap}
+input{
+ background:#15191f;color:white;border:1px solid #465363;
+ border-radius:5px;padding:8px;width:75px;
+}
+footer{
+ height:57px;background:#11161c;
+ display:flex;align-items:center;justify-content:center;
+ color:#758292;font-size:11px;
+}
+.small{font-size:11px}
 </style>
-
-<script type="importmap">
-{
- "imports":{
-  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
- }
-}
-</script>
 </head>
 
 <body>
+
 <header>
-<div class="logo">ADI METAL CAD</div>
-<div style="font-size:12px">PROTOTIPO 0.1</div>
+ <div class="logo">ADI <span>METAL</span> CAD</div>
+ <div id="status">CAD 2D · mm · v0.2</div>
 </header>
 
+<div class="toolbar">
+ <button class="active" data-tool="select">Seleziona</button>
+ <button data-tool="line">Linea</button>
+ <button data-tool="rect">Rettangolo</button>
+ <button data-tool="circle">Cerchio</button>
+ <button data-tool="dimension">Quota</button>
+ <button data-tool="pan">Sposta</button>
+</div>
+
 <main>
-<section id="tools">
-<h3>Tubolare rettangolare · mm</h3>
+ <div id="workspace">
+  <canvas id="cad"></canvas>
+  <div id="help">Scegli uno strumento e tocca l'area di disegno</div>
+  <div id="coordinates">X: 0 mm · Y: 0 mm · Zoom: 100%</div>
+ </div>
 
-<div><label>Larghezza</label><input id="w" type="number" value="80" min="10"></div>
-<div><label>Altezza</label><input id="h" type="number" value="40" min="10"></div>
-<div><label>Lunghezza</label><input id="l" type="number" value="1000" min="10"></div>
-<div><label>Spessore</label><input id="t" type="number" value="3" min="1"></div>
-
-<button onclick="createTube()">CREA / AGGIORNA</button>
-<button class="secondary" onclick="resetView()">CENTRA MODELLO</button>
-<button class="secondary" onclick="saveProject()">SALVA PROGETTO</button>
-</section>
-
-<section id="view">
-<div id="hint">Trascina per ruotare · Pizzica per zoom</div>
-<div id="status">Inizializzazione...</div>
-</section>
+ <div class="panel">
+  <button id="undo">↶ Annulla</button>
+  <button id="delete">Cancella</button>
+  <button id="clear">Nuovo</button>
+  <button id="save">Salva</button>
+  <button id="open">Apri</button>
+  <button id="svg">Esporta SVG</button>
+  <button id="pdf">Stampa PDF</button>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+ </div>
+ <div class="panel">
+  <label>Scala mm/pixel</label>
+  <input id="scale" type="number" value="2" min="0.1" max="100" step="0.1">
+  <label>Passo griglia</label>
+  <input id="grid" type="number" value="10" min="1" max="1000">
+  <label>Precisione</label>
+  <select id="snap" style="background:#15191f;color:white;padding:8px;border:1px solid #465363;border-radius:5px">
+   <option value="1">1 mm</option>
+   <option value="5">5 mm</option>
+   <option value="10" selected>10 mm</option>
+   <option value="0">Libera</option>
+  </select>
+ </div>
 </main>
 
-<script type="module">
-import * as THREE from 'three';
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+<footer>ADI METAL SRL · STRUMENTO DI DISEGNO TECNICO</footer>
 
-const area=document.getElementById('view');
-const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x171b22);
+<script>
+(() => {
+"use strict";
 
-const camera=new THREE.PerspectiveCamera(45,1,1,100000);
-camera.position.set(1200,1000,1500);
+const canvas=document.getElementById("cad");
+const ctx=canvas.getContext("2d");
+const coord=document.getElementById("coordinates");
 
-const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
-renderer.outputColorSpace=THREE.SRGBColorSpace;
-area.appendChild(renderer.domElement);
-
-const controls=new OrbitControls(camera,renderer.domElement);
-controls.enableDamping=true;
-controls.dampingFactor=0.07;
-controls.target.set(0,0,0);
-
-scene.add(new THREE.GridHelper(3000,60,0x526477,0x303b49));
-scene.add(new THREE.AxesHelper(250));
-scene.add(new THREE.HemisphereLight(0xffffff,0x394554,2));
-
-const light=new THREE.DirectionalLight(0xffffff,2);
-light.position.set(1000,1500,1000);
-scene.add(light);
-
-let model=null;
-let dimensions={w:80,h:40,l:1000,t:3};
+let W=0,H=0,dpr=1;
+let scale=0.5;
+let origin={x:0,y:0};
+let objects=[];
+let selected=-1;
+let tool="select";
+let drawing=null;
+let start=null;
+let history=[];
+let pointers=new Map();
 
 function resize(){
- const width=area.clientWidth;
- const height=area.clientHeight;
- if(!width||!height)return;
- camera.aspect=width/height;
- camera.updateProjectionMatrix();
- renderer.setSize(width,height);
+ const r=canvas.getBoundingClientRect();
+ dpr=Math.min(window.devicePixelRatio||1,2);
+ W=r.width;H=r.height;
+ canvas.width=Math.round(W*dpr);
+ canvas.height=Math.round(H*dpr);
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ if(!origin.x){origin={x:W/2,y:H/2};}
+ render();
 }
-new ResizeObserver(resize).observe(area);
-resize();
+window.addEventListener("resize",resize);
 
-function createTube(){
- const w=Number(document.getElementById('w').value);
- const h=Number(document.getElementById('h').value);
- const l=Number(document.getElementById('l').value);
- const t=Number(document.getElementById('t').value);
+function world(p){
+ return {x:(p.x-origin.x)/scale,y:(origin.y-p.y)/scale};
+}
+function screen(p){
+ return {x:origin.x+p.x*scale,y:origin.y-p.y*scale};
+}
+function snapPoint(p){
+ const s=Number(document.getElementById("snap").value);
+ if(!s)return p;
+ return {x:Math.round(p.x/s)*s,y:Math.round(p.y/s)*s};
+}
+function pointerPos(e){
+ const r=canvas.getBoundingClientRect();
+ return {x:e.clientX-r.left,y:e.clientY-r.top};
+}
+function saveHistory(){
+ history.push(JSON.stringify(objects));
+ if(history.length>50)history.shift();
+}
+function undo(){
+ if(!history.length)return;
+ objects=JSON.parse(history.pop());
+ selected=-1;render();
+}
+function grid(){
+ const step=Number(document.getElementById("grid").value)||10;
+ const visible=step*scale;
+ if(visible<4)return;
+ const left=world({x:0,y:0}).x;
+ const right=world({x:W,y:0}).x;
+ const top=world({x:0,y:0}).y;
+ const bottom=world({x:0,y:H}).y;
+ const startX=Math.floor(left/step)*step;
+ const endX=Math.ceil(right/step)*step;
+ const startY=Math.floor(bottom/step)*step;
+ const endY=Math.ceil(top/step)*step;
 
- if(![w,h,l,t].every(Number.isFinite)||
-    Math.min(w,h,l,t)<=0||t*2>=Math.min(w,h)){
-  alert('Dimensioni non valide. Controlla lo spessore.');
+ ctx.lineWidth=1;
+ ctx.strokeStyle="#252d37";
+ ctx.beginPath();
+ for(let x=startX;x<=endX;x+=step){
+  let a=screen({x,y:bottom}),b=screen({x,y:top});
+  ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+ }
+ for(let y=startY;y<=endY;y+=step){
+  let a=screen({x:left,y}),b=screen({x:right,y});
+  ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+ }
+ ctx.stroke();
+
+ ctx.strokeStyle="#465363";
+ ctx.beginPath();
+ let a=screen({x:0,y:bottom}),b=screen({x:0,y:top});
+ ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+ a=screen({x:left,y:0});b=screen({x:right,y:0});
+ ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+ ctx.stroke();
+}
+function line(a,b,color="#dce5ed",width=2){
+ const p=screen(a),q=screen(b);
+ ctx.strokeStyle=color;ctx.lineWidth=width;
+ ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();
+}
+function drawObject(o,index){
+ const color=index===selected?"#e6a23c":"#dce5ed";
+ if(o.type==="line"){
+  line(o.a,o.b,color,2);
+ }
+ if(o.type==="rect"){
+  const a=screen(o.a),b=screen(o.b);
+  ctx.strokeStyle=color;ctx.lineWidth=2;
+  ctx.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);
+ }
+ if(o.type==="circle"){
+  const a=screen(o.c);
+  ctx.beginPath();
+  ctx.arc(a.x,a.y,o.r*scale,0,Math.PI*2);
+  ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();
+ }
+ if(o.type==="dimension"){
+  line(o.a,o.b,color,1);
+  const a=screen(o.a),b=screen(o.b);
+  ctx.fillStyle=color;
+  ctx.font="12px Arial";
+  const length=Math.hypot(o.b.x-o.a.x,o.b.y-o.a.y);
+  const label=length.toFixed(1)+" mm";
+  ctx.fillText(label,(a.x+b.x)/2+5,(a.y+b.y)/2-7);
+  const angle=Math.atan2(b.y-a.y,b.x-a.x);
+  for(const p of [a,b]){
+   ctx.beginPath();
+   ctx.moveTo(p.x,p.y);
+   ctx.lineTo(p.x-9*Math.cos(angle-.45),p.y-9*Math.sin(angle-.45));
+   ctx.lineTo(p.x-9*Math.cos(angle+.45),p.y-9*Math.sin(angle+.45));
+   ctx.closePath();ctx.fill();
+  }
+ }
+}
+function render(){
+ if(!W||!H)return;
+ ctx.clearRect(0,0,W,H);
+ grid();
+ objects.forEach(drawObject);
+ if(drawing){
+  const o=drawing;
+  if(o.type==="line"||o.type==="dimension")drawObject(o,-1);
+  if(o.type==="rect")drawObject(o,-1);
+  if(o.type==="circle")drawObject(o,-1);
+ }
+}
+function distanceToSegment(p,a,b){
+ const dx=b.x-a.x,dy=b.y-a.y;
+ const len=dx*dx+dy*dy;
+ if(!len)return Math.hypot(p.x-a.x,p.y-a.y);
+ const t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/len));
+ return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy);
+}
+function hitTest(p){
+ for(let i=objects.length-1;i>=0;i--){
+  const o=objects[i];let d=Infinity;
+  if(o.type==="line"||o.type==="dimension")
+   d=distanceToSegment(p,o.a,o.b);
+  if(o.type==="rect"){
+   const x1=Math.min(o.a.x,o.b.x),x2=Math.max(o.a.x,o.b.x);
+   const y1=Math.min(o.a.y,o.b.y),y2=Math.max(o.a.y,o.b.y);
+   const dx=Math.min(Math.abs(p.x-x1),Math.abs(p.x-x2),Math.abs(p.x-x1)+Math.abs(p.x-x2));
+   const inside=p.x>=x1&&p.x<=x2&&p.y>=y1&&p.y<=y2;
+   const edge=Math.min(Math.abs(p.x-x1),Math.abs(p.x-x2),Math.abs(p.y-y1),Math.abs(p.y-y2));
+   d=inside?edge:Math.hypot(Math.max(x1-p.x,0,p.x-x2),Math.max(y1-p.y,0,p.y-y2));
+  }
+  if(o.type==="circle")d=Math.abs(Math.hypot(p.x-o.c.x,p.y-o.c.y)-o.r);
+  if(d<12/scale)return i;
+ }
+ return -1;
+}
+
+function setTool(t){
+ tool=t;
+ document.querySelectorAll("[data-tool]").forEach(b=>{
+  b.classList.toggle("active",b.dataset.tool===t);
+ });
+ document.getElementById("help").textContent={
+  select:"Tocca un elemento per selezionarlo",
+  line:"Tocca il punto iniziale e poi quello finale",
+  rect:"Tocca due angoli opposti del rettangolo",
+  circle:"Tocca il centro e poi il bordo",
+  dimension:"Tocca due punti per creare una quota",
+  pan:"Trascina per spostare il foglio"
+ }[t];
+}
+document.querySelectorAll("[data-tool]").forEach(b=>{
+ b.addEventListener("click",()=>setTool(b.dataset.tool));
+});
+
+canvas.addEventListener("pointerdown",e=>{
+ canvas.setPointerCapture(e.pointerId);
+ pointers.set(e.pointerId,pointerPos(e));
+ if(pointers.size>1)return;
+ const s=pointerPos(e);
+ let p=snapPoint(world(s));
+ coord.textContent=`X: ${p.x.toFixed(1)} mm · Y: ${p.y.toFixed(1)} mm · Zoom: ${(scale*100).toFixed(0)}%`;
+
+ if(tool==="pan"){
+  start={screen:s,origin:{...origin}};
   return;
  }
-
- dimensions={w,h,l,t};
-
- if(model){
-  scene.remove(model);
-  model.geometry.dispose();
-  model.material.dispose();
+ if(tool==="select"){
+  selected=hitTest(p);render();return;
  }
+ if(tool==="line"||tool==="rect"||tool==="circle"||tool==="dimension"){
+  if(!start){
+   start={world:p};
+   if(tool==="circle")drawing={type:"circle",c:p,r:0};
+   else drawing={type:tool,a:p,b:p};
+  }else{
+   const a=start.world,b=p;
+   saveHistory();
+   if(tool==="circle"){
+    objects.push({type:"circle",c:a,r:Math.hypot(b.x-a.x,b.y-a.y)});
+   }else{
+    objects.push({type:tool,a,b});
+   }
+   drawing=null;start=null;selected=objects.length-1;
+  }
+  render();
+ }
+});
+canvas.addEventListener("pointermove",e=>{
+ const s=pointerPos(e);
+ const p=snapPoint(world(s));
+ coord.textContent=`X: ${p.x.toFixed(1)} mm · Y: ${p.y.toFixed(1)} mm · Zoom: ${(scale*100).toFixed(0)}%`;
+ if(!pointers.has(e.pointerId))return;
+ if(pointers.size>1)return;
+ if(tool==="pan"&&start){
+  origin.x=start.origin.x+s.x-start.screen.x;
+  origin.y=start.origin.y+s.y-start.screen.y;
+  render();return;
+ }
+ if(start&&drawing){
+  if(tool==="circle")drawing.r=Math.hypot(p.x-start.world.x,p.y-start.world.y);
+  else drawing.b=p;
+  render();
+ }
+});
+canvas.addEventListener("pointerup",e=>{
+ pointers.delete(e.pointerId);
+ if(tool==="pan")start=null;
+});
+canvas.addEventListener("pointercancel",e=>{
+ pointers.delete(e.pointerId);start=null;drawing=null;render();
+});
+canvas.addEventListener("wheel",e=>{
+ e.preventDefault();
+ const s=pointerPos(e);
+ const before=world(s);
+ scale=Math.max(.05,Math.min(20,scale*(e.deltaY<0?1.12:.89)));
+ const after=world(s);
+ origin.x+=(after.x-before.x)*scale;
+ origin.y-=(after.y-before.y)*scale;
+ render();
+},{passive:false});
 
- const shape=new THREE.Shape();
- shape.moveTo(-w/2,-h/2);
- shape.lineTo(w/2,-h/2);
- shape.lineTo(w/2,h/2);
- shape.lineTo(-w/2,h/2);
- shape.closePath();
+canvas.addEventListener("dblclick",()=>{
+ if(start){start=null;drawing=null;render();}
+});
 
- const hole=new THREE.Path();
- hole.moveTo(-w/2+t,-h/2+t);
- hole.lineTo(-w/2+t,h/2-t);
- hole.lineTo(w/2-t,h/2-t);
- hole.lineTo(w/2-t,-h/2+t);
- hole.closePath();
- shape.holes.push(hole);
+document.getElementById("scale").addEventListener("change",e=>{
+ const v=Number(e.target.value);
+ if(v>0&&v<100)scale=1/v;
+ render();
+});
+document.getElementById("grid").addEventListener("change",render);
+document.getElementById("snap").addEventListener("change",render);
+document.getElementById("undo").onclick=undo;
 
- const geometry=new THREE.ExtrudeGeometry(shape,{
-  depth:l,
-  bevelEnabled:false,
-  curveSegments:1
- });
- geometry.translate(0,0,-l/2);
- geometry.computeVertexNormals();
+document.getElementById("delete").onclick=()=>{
+ if(selected<0)return;
+ saveHistory();objects.splice(selected,1);selected=-1;render();
+};
+document.getElementById("clear").onclick=()=>{
+ if(!confirm("Vuoi iniziare un nuovo disegno?"))return;
+ saveHistory();objects=[];selected=-1;start=null;drawing=null;render();
+};
 
- const material=new THREE.MeshStandardMaterial({
-  color:0x8da7bd,
-  metalness:0.65,
-  roughness:0.35,
-  side:THREE.DoubleSide
- });
-
- model=new THREE.Mesh(geometry,material);
- scene.add(model);
-
- document.getElementById('status').textContent=
- `Tubolare ${w} × ${h} × ${l} · Sp. ${t} mm`;
-
- resetView();
+function projectData(){
+ return {name:"ADI Metal CAD",version:"0.2",units:"mm",objects};
 }
-
-function resetView(){
- if(!model)return;
- const size=Math.max(dimensions.w,dimensions.h,dimensions.l);
- camera.position.set(size*1.3,size*1.1,size*1.5);
- controls.target.set(0,0,0);
- controls.update();
-}
-
-function saveProject(){
- const data={
-  name:'ADI Metal CAD',
-  version:'0.1',
-  type:'tubolare_rettangolare',
-  units:'mm',
-  dimensions:dimensions
- };
- const blob=new Blob([JSON.stringify(data,null,2)],{
-  type:'application/json'
- });
+document.getElementById("save").onclick=()=>{
+ const data=JSON.stringify(projectData(),null,2);
+ const blob=new Blob([data],{type:"application/json"});
  const url=URL.createObjectURL(blob);
- const a=document.createElement('a');
- a.href=url;
- a.download='ADI-Metal-progetto.json';
- a.click();
+ const a=document.createElement("a");
+ a.href=url;a.download="adi-metal-progetto.json";a.click();
+ URL.revokeObjectURL(url);
+ try{localStorage.setItem("adiMetalCAD",data)}catch(e){}
+};
+document.getElementById("open").onclick=()=>{
+ document.getElementById("file").click();
+};
+document.getElementById("file").onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{
+  const data=JSON.parse(await file.text());
+  if(!Array.isArray(data.objects))throw new Error("File non valido");
+  saveHistory();objects=data.objects;selected=-1;render();
+ }catch(err){alert("Impossibile aprire il progetto: "+err.message)}
+ e.target.value="";
+};
+
+function svgContent(){
+ const all=[];
+ objects.forEach(o=>{
+  if(o.type==="line"||o.type==="dimension"){
+   all.push(`<line x1="${o.a.x}" y1="${-o.a.y}" x2="${o.b.x}" y2="${-o.b.y}" />`);
+   if(o.type==="dimension"){
+    const midX=(o.a.x+o.b.x)/2,midY=-(o.a.y+o.b.y)/2;
+    const len=Math.hypot(o.b.x-o.a.x,o.b.y-o.a.y).toFixed(1);
+    all.push(`<text x="${midX}" y="${midY-5}" font-size="12">${len} mm</text>`);
+   }
+  }
+  if(o.type==="rect"){
+   all.push(`<rect x="${Math.min(o.a.x,o.b.x)}" y="${-Math.max(o.a.y,o.b.y)}" width="${Math.abs(o.b.x-o.a.x)}" height="${Math.abs(o.b.y-o.a.y)}" />`);
+  }
+  if(o.type==="circle")
+   all.push(`<circle cx="${o.c.x}" cy="${-o.c.y}" r="${o.r}" />`);
+ });
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="1000mm" height="700mm" viewBox="-500 -350 1000 700"><g fill="none" stroke="black" stroke-width="1">${all.join("\n")}</g></svg>`;
+}
+function downloadText(name,text,type){
+ const blob=new Blob([text],{type});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;a.download=name;a.click();
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+document.getElementById("svg").onclick=()=>{
+ downloadText("adi-metal-disegno.svg",svgContent(),"image/svg+xml");
+};
+document.getElementById("pdf").onclick=()=>{
+ const win=window.open("","_blank");
+ if(!win){alert("Consenti l'apertura dei popup in Safari per stampare.");return;}
+ win.document.write(`<html><head><title>ADI Metal CAD</title></head><body style="margin:15px">${svgContent()}<script>window.onload=()=>window.print();<\/script></body></html>`);
+ win.document.close();
+};
 
-window.createTube=createTube;
-window.resetView=resetView;
-window.saveProject=saveProject;
-
-function animate(){
- requestAnimationFrame(animate);
- controls.update();
- renderer.render(scene,camera);
-}
-createTube();
-animate();
-
+resize();
+})();
 </script>
 </body>
 </html>
